@@ -19,6 +19,7 @@ struct RawConn {
     Proto proto = Proto::TCP;
     bool v6 = false;
     bool connecting = false;      // TCP SYN_SENT
+    bool closing = false;         // TCP half-open or shutting down (SYN_RECV, FIN_WAIT, TIME_WAIT, ...)
     bool outgoing = true;         // we initiated it (local port is not a listener)
     bool remote_private = false;  // LAN / loopback / link-local peer
     std::string local_ip, remote_ip;

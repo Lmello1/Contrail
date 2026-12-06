@@ -50,7 +50,10 @@ your own processes.
 
 - **Connections**: read from `/proc/net/{tcp,tcp6,udp,udp6}` once a second. Direction is
   decided by whether the local port is a listening port. Processes are matched by socket
-  inode through `/proc/<pid>/fd`.
+  inode through `/proc/<pid>/fd`. A connection that opens and closes between two polls (a
+  quick HTTP request, a half-open port scan) is still caught from its closing state, which
+  the kernel keeps listed for up to a minute (TIME_WAIT). It shows up once, already closed,
+  and fades out.
 - **Locations**: looked up on a background thread through the free
   [ip-api.com](https://ip-api.com) batch API (up to 100 IPs per request), following its
   rate-limit headers. Results are cached for 30 days in `~/.cache/contrail/geo.tsv`. Note

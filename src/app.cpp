@@ -24,6 +24,7 @@ constexpr double LAT_TOP = 84.0, LAT_BOT = -58.0;  // crop polar regions nobody 
 constexpr double LINGER_S = 3.0;                   // closed connections stay listed this long
 constexpr double HOST_FADE_S = 3.5;                // arcs fade out this long after the last connection closes
 constexpr double DRAW_IN_S = 0.9;                  // arc "launch" animation
+constexpr double GEO_WAIT_S = 20.0;                // keep a closed host this long while its location is looked up
 constexpr size_t HIST = 120;
 
 const uint8_t BR[4][2] = {{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}};
@@ -139,10 +140,25 @@ void App::merge(const Snapshot& s) {
     }
     prev_rx_ = s.rx_bytes; prev_tx_ = s.tx_bytes; prev_when_ = s.when; have_prev_ = true;
 
-    std::unordered_set<std::string> present;
+    std::unordered_set<std::string> present, closing_now;
+    std::vector<const RawConn*> brief;  // opened and closed between polls: first seen already closing
     present.reserve(s.conns.size() * 2);
     for (auto& c : s.conns) {
         std::string k = c.key();
+        if (c.closing) {
+            // Never counts as live. A connection we were tracking closes through its absence from
+            // `present`; one we never saw open shows up once as an already-closed hit.
+            closing_now.insert(k);
+            if (!primed_ || conns_.count(k) || closing_seen_.count(k)) continue;
+            Tracked t;
+            t.c = c;
+            t.first_seen = t.closed_at = now;
+            t.alive = false;
+            t.order = ++order_;
+            conns_.emplace(k, std::move(t));
+            if (!c.remote_private) { seen_conns_++; seen_hosts_.insert(c.remote_ip); brief.push_back(&c); }
+            continue;
+        }
         present.insert(k);
         auto it = conns_.find(k);
         if (it == conns_.end()) {
@@ -168,9 +184,26 @@ void App::merge(const Snapshot& s) {
         else ++it;
     }
 
+    closing_seen_ = std::move(closing_now);
+    primed_ = true;
+
     // Aggregate live connections per remote host: one arc per host.
     for (auto& [ip, h] : hosts_) { h.live = 0; h.votes = 0; std::fill(std::begin(h.cats), std::end(h.cats), 0); }
     static std::mt19937 rng(12345);
+    // A brief hit gets an arc that starts out closed, so it launches and fades without lingering.
+    for (const RawConn* c : brief) {
+        Host& h = hosts_[c->remote_ip];
+        if (h.ip.empty()) {
+            h.ip = c->remote_ip;
+            h.first_seen = now;
+            h.seed = std::uniform_real_distribution<double>(0, 1)(rng);
+        }
+        if (h.alive) continue;
+        if (h.geo_ok && secondsSince(h.closed_at, now) > HOST_FADE_S) h.geo_at = now;  // relaunch
+        h.closed_at = now;
+        h.outgoing = c->outgoing;
+        h.cat = categorize(c->servicePort(), c->proto);
+    }
     int live_public = 0;
     for (auto& [k, t] : conns_) {
         if (!t.alive || t.c.remote_private) continue;
@@ -197,7 +230,8 @@ void App::merge(const Snapshot& s) {
             for (int i = 1; i < (int)Category::COUNT; i++) if (h.cats[i] > h.cats[best]) best = i;
             h.cat = (Category)best;
         }
-        if (!h.alive && secondsSince(h.closed_at, now) > HOST_FADE_S) it = hosts_.erase(it);
+        bool waiting_geo = !h.geo_ok && secondsSince(h.first_seen, now) < GEO_WAIT_S;
+        if (!h.alive && !waiting_geo && secondsSince(h.closed_at, now) > HOST_FADE_S) it = hosts_.erase(it);
         else ++it;
     }
     live_hist_.push_back(live_public);
@@ -211,6 +245,7 @@ void App::resolveGeo() {
         if (geo_.lookup(ip, h.geo)) {
             h.geo_ok = true;
             h.geo_at = Clock::now();
+            if (!h.alive) h.closed_at = h.geo_at;  // closed before it could be drawn: fade from now
             if (!h.geo.cc.empty()) seen_countries_.insert(h.geo.cc);
         }
     }
@@ -373,7 +408,7 @@ void App::drawHost(const Host& h, bool have_home, double hx, double hy, bool sel
     uint8_t boost = sel ? 6 : 0;
 
     // Shockwave ring when a new host lights up.
-    if (age < 1.0 && h.alive) {
+    if (age < 1.0 && (h.alive || h.closed_at >= h.geo_at)) {
         double r = 1.5 + age * 10;
         int n = (int)(r * 7) + 8;
         for (int i = 0; i < n; i++) {

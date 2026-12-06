@@ -198,10 +198,15 @@ void Scanner::scanTable(const char* path, Proto proto, bool v6, std::vector<RawC
         if (proto == Proto::UDP && st == 0x07) { listen_udp.insert(c.local_port); continue; }
         bool established = st == 0x01;
         bool syn_sent = proto == Proto::TCP && st == 0x02;
-        if (!established && !syn_sent) continue;
+        // SYN_RECV (03) through LAST_ACK (09), and CLOSING (0B). A short request, or a port scan that
+        // never finishes the handshake, can open and close between two polls. TIME_WAIT keeps the
+        // socket listed for about a minute, so these states are how such connections get seen.
+        bool closing = proto == Proto::TCP && ((st >= 0x03 && st <= 0x09) || st == 0x0B);
+        if (!established && !syn_sent && !closing) continue;
         if (c.remote_port == 0 || c.remote_ip == "0.0.0.0" || c.remote_ip == "::") continue;
         c.v6 = rv6;
         c.connecting = syn_sent;
+        c.closing = closing;
         c.inode = strtoull(tok[9].c_str(), nullptr, 10);
         c.remote_private = isPrivateIP(c.remote_ip);
         out.push_back(std::move(c));
