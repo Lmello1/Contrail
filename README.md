@@ -7,16 +7,7 @@ Packets travel along the arcs: outward for connections you opened, inward for on
 to you. New hosts flash with a shockwave as they appear. Closed connections fade out.
 Arc colour shows the kind of service: web, ssh, dns, mail/chat, voice/game, data, other.
 
-```
- ◆ CONTRAIL  live network map                 17 conns  14 hosts  ↓2.2 KB/s  ↑1.6 KB/s
-        ⣀⣠⣤⣤⣀⣀⣀⣀⣀⡀⢀⣀⣀⣀⣀⣛⣋⠻⠾⣶⣶⣮⣾⣀   ⢀⣀⣀⣀⠤⠤⠤⠤⠤⣀⣀⣀⡀   ⢀⣀⣠⣄⣄⣀⣀ ⡀⠒⠧ │ YOU
-   ⠬⠭⢿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣶⣮⣿⣶⣶⣾⣶⣿⣟⡷⣺⣓ ⢀⣠⠤⠔⠒⠊⠉⠉ ⠸⣿⣿⣿⣿⡿⠟⠛⠉⠁  ⠤⣠⣤⡄⣿⣿⠟⣿⣿ │ ...
-                ●⣿Seattle⣤⣤⡤⠤⢤⣀⡀⣿⡿⣟⡛⠟⣫⣧⡀ Frankfurt●●Amsterdam⣿⣿⣿⣿⣿⣿⣿⣿⣿ │ TRAFFIC
-            Chico ◈⠁San Francisco          ⠘⢻⡛⣃⣠⣠⣤ ⠜ ⠉⣃⠻⠿⡟⣿⣿⣿⣿⣧⣨⣿⣿⣿⣿⣿⣿ │ COUNTRIES ...
-── CONNECTIONS 14 ─────────────────────────────────────────────────────────────
-  PROTO   PROCESS      REMOTE                 SERVICE  LOCATION           NETWORK
-  tcp6 →  firefox      [2607:f8b0:…]:443      https    Montreal, CA       Google LLC
-```
+<img width="2535" height="1031" alt="Contrail" src="https://github.com/user-attachments/assets/5fb42874-25fb-49e8-8d81-70af314fc7b4" />
 
 ## Build
 
