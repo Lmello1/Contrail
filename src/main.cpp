@@ -28,7 +28,7 @@ static void usage(const char* argv0) {
         "  --demo             simulated traffic (no network access at all)\n"
         "  --no-geo           never send addresses to ip-api.com (uses the local cache only)\n"
         "  --home LAT,LON     pin your location instead of looking up your public IP\n"
-        "  --interval MS      how often to poll connections (default 1000)\n"
+        "  --interval MS      how often to poll connections (default 100)\n"
         "  --ascii            plain ASCII rendering for terminals without UTF-8\n"
         "  --lan              list LAN / loopback connections too\n"
         "  -h, --help         show this help\n\n"
@@ -55,7 +55,7 @@ int main(int argc, char** argv) {
         else if (a == "--no-geo") o.geo = false;
         else if (a == "--ascii") o.ascii = true;
         else if (a == "--lan") o.show_local = true;
-        else if (a == "--interval") o.interval_ms = std::max(200, atoi(next().c_str()));
+        else if (a == "--interval") o.interval_ms = std::max(20, atoi(next().c_str()));
         else if (a == "--home") {
             std::string v = next();
             if (sscanf(v.c_str(), "%lf,%lf", &o.home_lat, &o.home_lon) != 2 || o.home_lat < -90 || o.home_lat > 90 ||
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
 
     std::unique_ptr<Scanner> scanner;
     std::unique_ptr<Demo> demo;
-    if (o.demo) demo = std::make_unique<Demo>(geo, o.interval_ms);
+    if (o.demo) demo = std::make_unique<Demo>(geo, 1000);  // simulated churn has its own pace
     else { scanner = std::make_unique<Scanner>(o.interval_ms); scanner->start(); }
 
     signal(SIGINT, onSignal);

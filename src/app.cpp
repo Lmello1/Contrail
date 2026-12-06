@@ -21,8 +21,9 @@ inline int A(short p) { return COLOR_PAIR(p) | g_attr[p]; }
 inline short catPair(Category c, bool bright) { return (short)((bright ? P_CAT : P_CATDIM) + (int)c); }
 
 constexpr double LAT_TOP = 84.0, LAT_BOT = -58.0;  // crop polar regions nobody routes through
-constexpr double LINGER_S = 3.0;                   // closed connections stay listed this long
-constexpr double HOST_FADE_S = 3.5;                // arcs fade out this long after the last connection closes
+constexpr double LINGER_S = 10.0;                  // closed connections stay listed this long
+constexpr double HOST_FADE_S = 10.0;               // arcs fade out this long after the last connection closes
+constexpr double STATS_S = 1.0;                    // bandwidth and history graphs sample this often
 constexpr double DRAW_IN_S = 0.9;                  // arc "launch" animation
 constexpr double GEO_WAIT_S = 20.0;                // keep a closed host this long while its location is looked up
 constexpr size_t HIST = 120;
@@ -127,18 +128,22 @@ App::App(const Options& o, GeoService& geo) : opt_(o), geo_(geo) {
 void App::merge(const Snapshot& s) {
     auto now = Clock::now();
 
+    // Connections are polled fast, but rates and graphs are sampled once per STATS_S so the numbers
+    // stay readable and each graph column is still one second.
+    bool stats_tick = !have_prev_;
     if (have_prev_) {
         double dt = secondsSince(prev_when_, s.when);
-        if (dt > 0.05) {
+        if (dt >= STATS_S) {
             rx_rate_ = s.rx_bytes >= prev_rx_ ? (s.rx_bytes - prev_rx_) / dt : 0;
             tx_rate_ = s.tx_bytes >= prev_tx_ ? (s.tx_bytes - prev_tx_) / dt : 0;
             rx_hist_.push_back(rx_rate_);
             tx_hist_.push_back(tx_rate_);
             if (rx_hist_.size() > HIST) rx_hist_.pop_front();
             if (tx_hist_.size() > HIST) tx_hist_.pop_front();
+            stats_tick = true;
         }
     }
-    prev_rx_ = s.rx_bytes; prev_tx_ = s.tx_bytes; prev_when_ = s.when; have_prev_ = true;
+    if (stats_tick) { prev_rx_ = s.rx_bytes; prev_tx_ = s.tx_bytes; prev_when_ = s.when; have_prev_ = true; }
 
     std::unordered_set<std::string> present, closing_now;
     std::vector<const RawConn*> brief;  // opened and closed between polls: first seen already closing
@@ -234,8 +239,12 @@ void App::merge(const Snapshot& s) {
         if (!h.alive && !waiting_geo && secondsSince(h.closed_at, now) > HOST_FADE_S) it = hosts_.erase(it);
         else ++it;
     }
-    live_hist_.push_back(live_public);
-    if (live_hist_.size() > HIST) live_hist_.pop_front();
+    live_peak_ = std::max(live_peak_, live_public);  // peak of the second, so short bursts still register
+    if (stats_tick) {
+        live_hist_.push_back(live_peak_);
+        if (live_hist_.size() > HIST) live_hist_.pop_front();
+        live_peak_ = 0;
+    }
     resolveGeo();
 }
 

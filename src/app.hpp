@@ -14,7 +14,7 @@ struct Options {
     bool geo = true;
     bool ascii = false;
     bool show_local = false;
-    int interval_ms = 1000;
+    int interval_ms = 100;
     bool have_home = false;
     double home_lat = 0, home_lon = 0;
 };
@@ -89,6 +89,7 @@ private:
     // session stats
     std::unordered_set<std::string> seen_hosts_, seen_countries_;
     std::unordered_set<std::string> closing_seen_;  // closing sockets already accounted for
+    int live_peak_ = 0;
     bool primed_ = false;  // first snapshot taken: closing sockets from before launch are not hits
     uint64_t seen_conns_ = 0;
     std::deque<double> rx_hist_, tx_hist_, live_hist_;

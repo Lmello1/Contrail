@@ -34,7 +34,7 @@ make               # builds ./contrail
 --demo           simulated traffic (no network access at all)
 --no-geo         never send addresses to ip-api.com (uses the local cache only)
 --home LAT,LON   pin your location instead of looking up your public IP
---interval MS    how often to poll connections (default 1000)
+--interval MS    how often to poll connections (default 100)
 --ascii          plain ASCII rendering for terminals without UTF-8
 --lan            list LAN / loopback connections too
 ```
@@ -48,7 +48,8 @@ your own processes.
 
 ## How it works
 
-- **Connections**: read from `/proc/net/{tcp,tcp6,udp,udp6}` once a second. Direction is
+- **Connections**: read from `/proc/net/{tcp,tcp6,udp,udp6}` ten times a second (bandwidth
+  and the sidebar graphs update once a second). Direction is
   decided by whether the local port is a listening port. Processes are matched by socket
   inode through `/proc/<pid>/fd`. A connection that opens and closes between two polls (a
   quick HTTP request, a half-open port scan) is still caught from its closing state, which
